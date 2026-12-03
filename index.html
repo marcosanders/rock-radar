@@ -212,7 +212,7 @@ const overlays={
  lidar:{name:'LiDAR bare earth (multi-direction hillshade)',note:'Trees stripped away. Pits, trenches, dumps and quarry cuts pop out. Zoom in past 14.',l:new Ex('',{fn:'Hillshade Multidirectional',opacity:.75,minZoom:9,maxZoom:20,attribution:'USGS 3DEP lidar'})},
  slope:{name:'LiDAR slope map',note:'Steep cuts and old highwalls light up',l:new Ex('',{fn:'Slope Map',opacity:.6,minZoom:9,maxZoom:20,attribution:'USGS 3DEP'})},
  tint:{name:'LiDAR elevation tint',note:'Color by height; find ridges and hollows',l:new Ex('',{fn:'Hillshade Elevation Tinted',opacity:.6,minZoom:8,maxZoom:20,attribution:'USGS 3DEP'})},
- mines:{name:'Old mines and prospects (USGS MRDS)',note:'Every recorded mine, prospect and occurrence. Tap a dot for its record.',l:L.tileLayer.wms('https://mrdata.usgs.gov/services/wms/mrds?',{layers:'mrds',format:'image/png',transparent:true,version:'1.1.1',minZoom:6,attribution:'USGS MRDS'})},
+ mines:{name:'Old mines and prospects (USGS MRDS)',note:'Every recorded mine, prospect and occurrence. Tap a dot for its record.',l:L.tileLayer.wms('https://mrdata.usgs.gov/services/mrds?',{layers:'mrds',format:'image/png',transparent:true,version:'1.1.1',minZoom:6,attribution:'USGS MRDS'})},
  labels:{name:'Roads and place names',note:'Labels on top of satellite',l:L.layerGroup([L.tileLayer(esri+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19}),L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})])}
 };
 let baseKey=store.get('base','sat');if(!bases[baseKey])baseKey='sat';
@@ -245,7 +245,7 @@ let pinMode=false;$('#fPin').onclick=()=>{pinMode=!pinMode;document.body.classLi
 map.on('click',e=>{
  if(pinMode){pins.push({lat:e.latlng.lat,lon:e.latlng.lng,name:'Pin '+(pins.length+1),note:'',t:Date.now()});store.set('pins',pins);drawPins();pinMode=false;document.body.classList.remove('pinmode');$('#fPin').classList.remove('on');show('pins');toast('Pin saved');return}
  if(on.mines&&map.getZoom()>=8){const sz=map.getSize(),b=map.getBounds(),p=map.latLngToContainerPoint(e.latlng);
-  const u='https://mrdata.usgs.gov/services/wms/mrds?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=mrds&query_layers=mrds&styles=&srs=EPSG:4326&info_format=text/html&feature_count=5&bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',')+'&width='+sz.x+'&height='+sz.y+'&x='+Math.round(p.x)+'&y='+Math.round(p.y);
+  const u='https://mrdata.usgs.gov/services/mrds?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=mrds&query_layers=mrds&styles=&srs=EPSG:4326&info_format=text/html&feature_count=5&bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',')+'&width='+sz.x+'&height='+sz.y+'&x='+Math.round(p.x)+'&y='+Math.round(p.y);
   L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(`<b>USGS mine records here</b><iframe src="${u}" style="width:290px;height:200px;border:0;background:#fff;border-radius:6px;margin-top:6px"></iframe><br><a href="${u}" target="_blank" rel="noopener">Open full record</a>`).openOn(map)}
 });
 const center=()=>map.getCenter();
