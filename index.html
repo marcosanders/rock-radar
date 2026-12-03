@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rock Radar</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field tool, confident, no fluff
+   IDEA: a prospector's survey map with a legend panel
+   PICTURE: the map itself, full bleed
+   COLOUR: night ground #0d1c24, survey sea #bfe3ee, contour brown #a8551b, route magenta #d6127e
+   LAYOUT: map fills screen; bottom sheet on phone, side panel on desktop */
+:root{--bg:#0d1c24;--panel:#13242e;--ink:#eef5f7;--mute:#9fb6bf;--line:#24404d;--acc:#d6127e;--brown:#c9783a;--sea:#bfe3ee}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Overpass,system-ui,sans-serif;overflow:hidden}
+#map{position:fixed;inset:0;z-index:1;background:#0a141a}
+button,select,input,textarea{font:inherit;color:inherit}
+.top{position:fixed;z-index:500;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.brand{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.brand b{color:var(--acc)}
+.search{pointer-events:auto;flex:1;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.search input{flex:1;background:none;border:0;padding:10px 12px;font-size:16px;outline:none}
+.search button{background:none;border:0;padding:0 14px;color:var(--sea);font-weight:600}
+.fabs{position:fixed;z-index:500;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 56px);display:flex;flex-direction:column;gap:8px}
+.fab{width:50px;height:46px;border-radius:12px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;cursor:pointer;font-weight:800;font-size:12px;padding:0}
+.fab.on{background:var(--acc);border-color:var(--acc)}
+.fab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}
+.coord{position:fixed;z-index:500;left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 56px);background:rgba(19,36,46,.9);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;cursor:pointer}
+.sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;max-height:62vh;display:flex;flex-direction:column;transition:transform .25s;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.min{transform:translateY(calc(100% - 86px - env(safe-area-inset-bottom)))}
+.body{flex:1 1 auto}
+.grab{flex:none;height:30px;display:grid;place-items:center;cursor:pointer}.grab::after{content:"";width:44px;height:5px;border-radius:3px;background:var(--line)}
+.tabs{flex:none;display:flex;gap:6px;padding:0 12px 10px;overflow-x:auto;scrollbar-width:none}
+.tab{flex:none;border:1px solid var(--line);background:none;border-radius:999px;padding:10px 16px;min-height:44px;font-size:15px;cursor:pointer;font-weight:600}
+.tab.on{background:var(--sea);color:#0d1c24;border-color:var(--sea)}
+.body{overflow:auto;padding:4px 14px 18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 11px;min-height:36px;background:none;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.item{display:flex;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.item:active{background:#1a3240}
+.item h4{margin:0;font-size:15px;line-height:1.3}
+.item p{margin:2px 0 0;color:var(--mute);font-size:13.5px}
+.badge{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mute);margin-left:4px;white-space:nowrap}
+h3{margin:12px 0 6px;font-size:17px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row label{display:flex;gap:10px;align-items:center;cursor:pointer;flex:1}
+.row input[type=radio],.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.row small{color:var(--mute);display:block;font-size:12.5px}
+input[type=range]{width:110px;accent-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;border-radius:10px;border:1px solid var(--line);background:#1a3240;padding:9px 12px;min-height:42px;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px;cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc)}
+.detail p{margin:6px 0}.detail a,.muted a{color:var(--sea)}
+.muted{color:var(--mute);font-size:13.5px}
+.warn{border-left:3px solid var(--brown);padding:6px 10px;background:#1a2a30;border-radius:6px;margin:8px 0;font-size:14px}
+textarea{width:100%;min-height:70px;background:#0d1c24;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--panel);color:var(--ink)}
+.leaflet-popup-content{margin:10px 12px;font:14px/1.4 Overpass,sans-serif}
+.leaflet-container a{color:var(--sea)}
+.leaflet-control-attribution{font-size:10px;background:rgba(13,28,36,.7)!important;color:#9fb6bf}
+.leaflet-control-attribution a{color:#bfe3ee!important}
+.pinmode #map{cursor:crosshair}
+.toast{position:fixed;z-index:700;left:50%;top:120px;transform:translateX(-50%);background:var(--acc);padding:8px 14px;border-radius:10px;font-weight:600;display:none;max-width:90vw;text-align:center}
+@media(min-width:900px){.sheet{left:auto;right:12px;bottom:12px;top:calc(max(10px,env(safe-area-inset-top)) + 56px);width:400px;max-height:none;border-radius:16px;border:1px solid var(--line)}.sheet.min{transform:none}.grab{display:none}.fabs{right:424px}}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map"></div>
+<div class="top">
+  <div class="brand">Rock <b>Radar</b></div>
+  <form class="search" id="sf"><input id="q" placeholder="Lat, lon or a spot name" aria-label="Search"><button>Go</button></form>
+</div>
+<div class="coord" id="coord" title="Tap to copy">Map center</div>
+<div class="fabs">
+  <button class="fab" id="fLidar" title="LiDAR bare earth">LiDAR</button>
+  <button class="fab" id="fMines" title="Old USGS mines">Mines</button>
+  <button class="fab" id="fPin" title="Drop a pin"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/></svg></button>
+  <button class="fab" id="fMe" title="My location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+</div>
+<div class="toast" id="toast"></div>
+<div id="blocked" style="display:none;position:fixed;z-index:650;left:12px;right:12px;top:45%;background:#13242e;border:2px solid #d6127e;border-radius:14px;padding:16px;font-size:16px;line-height:1.4"><b>Map pictures are blocked in this viewer.</b><br>This preview doesn't allow satellite or LiDAR images. Open Rock Radar from its web link in Safari or Chrome and everything loads.<br><button class="btn" style="margin-top:10px" onclick="this.parentNode.style.display='none'">Close</button></div>
+<section class="sheet min" id="sheet">
+  <div class="grab" id="grab" aria-label="Expand panel"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="body" id="body"></div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// Rock Radar data. Checked Dec 2, 2026. "approx": true means the pin is a best guess.
+const SPOTS = [
+ // ---- Near home ----
+ {id:'roaring',cat:'near',name:'Roaring River geodes (Hilham)',lat:36.3833,lon:-85.35,zoom:13,hrs:1,drive:'~1 hr from Grimsley',
+  what:'Quartz and calcite geodes in creek gravel',info:'Overton County is the heart of Tennessee geode country. The Fort Payne limestone drops geodes into the Roaring River and its creeks. Best at low water, late summer and fall.',
+  rules:'Creeks are public, banks are private. Ask landowners before crossing, and get permission if you plan to sell.',src:'https://rockhounding.org/rockhounding-articles/where-to-find-geodes-in-tennessee',srcName:'rockhounding.org',photoQ:'Tennessee geode'},
+ {id:'fallingwater',cat:'near',name:'Falling Water River geodes (Cookeville)',lat:36.1628,lon:-85.5017,zoom:13,hrs:1,drive:'~1 hr',
+  what:'Thick-shelled geodes that crack open clean',info:'Same Highland Rim geode belt. Road cuts on state right-of-way and creek gravel.',
+  rules:'Burgess Falls State Park is downstream. State parks allow only small pebbles for personal use, never for sale.',src:'https://rockhounding.org/rockhounding-articles/where-to-find-geodes-in-tennessee',srcName:'rockhounding.org',photoQ:'geode'},
+ {id:'boatland',cat:'near',name:'Boatland / Boles Creek (Fentress Co.)',lat:36.52,lon:-85.06,approx:true,zoom:13,hrs:.4,drive:'< 30 min',
+  what:'Reported celestite and geode belt in your own county',info:'Hobby sites list it in the Fentress-Overton-Clay celestite and geode belt. Not verified, so scout it with LiDAR and satellite first.',src:'https://rockhounding.org/maps/us/tennessee',srcName:'rockhounding.org map',photoQ:'celestite geode Tennessee'},
+ {id:'paintrock',cat:'near',name:'Paint Rock agate (Jackson Co.)',lat:36.37,lon:-85.60,approx:true,zoom:12,hrs:1.5,drive:'~1.5 hr',
+  what:'Tennessee Paint Rock agate, the state rock',info:'Red, orange, yellow and cream banding. Weathers out of Fort Payne chert into creek gravels.',rules:'Mostly private land; ask.',src:'https://rockhounding.org/rockhounding-articles/gem-hunting-in-tennessee',srcName:'rockhounding.org',photoQ:'Tennessee paint rock agate'},
+ {id:'dalehollow',cat:'closed',name:'Dale Hollow and Lake Cumberland shores',lat:36.58,lon:-85.30,approx:true,zoom:11,hrs:1,drive:'~1 hr',
+  what:'Quartz geodes in shoreline bedrock (look, don\'t take)',info:'Kentucky Geological Survey documents geodes in bedrock and loose along the shores.',
+  rules:'Army Corps land: 36 CFR 327.14 bans removing natural formations and mineral deposits without written permission.',src:'https://www.uky.edu/KGS/geoky/fieldtrip/fort_payne/geocode_breaking.htm',srcName:'Kentucky Geological Survey',photoQ:'Lake Cumberland geode'},
+ {id:'elmwood',cat:'closed',name:'Elmwood mine, Carthage (closed)',lat:36.24,lon:-85.94,approx:true,zoom:13,hrs:1.5,drive:'~1.5 hr',
+  what:'World-class fluorite, golden calcite, barite',info:'Nyrstar paused its Middle Tennessee mines Dec 1, 2023 and announced a sale to Korea Zinc. No public access. Old local collections and estate sales are the play. A top Elmwood calcite was listed at $2,495.',
+  src:'https://www.carthagecourier.com/?p=272387',srcName:'Carthage Courier',photoQ:'Elmwood mine fluorite calcite'},
+ // ---- Lost leads ----
+ {id:'craborchard',cat:'lost',name:'Crab Orchard LOST fluorite',lat:35.91,lon:-84.86,approx:true,zoom:13,hrs:1,drive:'~1 hr',
+  what:'1927 report: "exceptionally pure" fluorspar, never found again',info:'From Laurence (1963), your PDF. A 1933 USGS map put a fluorite symbol just east of Crab Orchard, 18 miles west of Harriman. A railroad geologist guessed Mississippian limestone along the old Tennessee Central line east of town. Turn on LiDAR and trace old rail cuts and pits.',
+  src:'https://collections.leventhalmap.org/search/commonwealth:ft84cd61k',srcName:'1933 USGS Tennessee River Basin map',photoQ:'fluorite Tennessee'},
+ {id:'buckmiller',cat:'lost',name:'Buck Miller mine (silver-bearing tetrahedrite)',lat:35.33,lon:-84.20,approx:true,zoom:13,hrs:3,drive:'~3 hr',
+  what:'"Lost" in 1963, written up in 1968',info:'Near Miller Mine Branch and Buck Branch off the Tellico River, about 15 miles NE of Coker Creek. Fagan (1968), "Mineralization at the Buck Miller copper mine," says it was found. Pair it with a Coker Creek gold trip.',
+  src:'https://www.mindat.org/reference.php?id=31046',srcName:'Mindat reference list',photoQ:'tetrahedrite'},
+ {id:'fincastle',cat:'lost',name:'Fincastle lead (cerussite)',lat:36.41,lon:-84.05,approx:true,zoom:13,hrs:2,drive:'~2 hr',
+  what:'Lead mark on the 1896 Briceville geologic folio',info:'The 4th lost locality in your 1963 paper. The free USGS folio shows the symbol.',src:'https://pubs.usgs.gov/publication/gf33',srcName:'USGS Briceville folio',photoQ:'cerussite'},
+ {id:'afton',cat:'lost',name:'Afton green beryl',lat:36.20,lon:-82.75,approx:true,zoom:12,hrs:3,drive:'~3 hr',
+  what:'1910 beryl report, probably a river pebble',info:'The 1963 author thought it washed down the Nolichucky from North Carolina. Low priority.',photoQ:'green beryl'},
+ // ---- Gold ----
+ {id:'coker',cat:'gold',name:'Coker Creek gold (permit here)',lat:35.2583,lon:-84.2910,zoom:13,hrs:2.75,drive:'~2.5-3 hr',
+  what:'Panning in Cherokee National Forest',info:'Gold found 1827. Sections of Coker Creek in the national forest are open for panning. Get a permit at this welcome center or the Tellico Ranger Station. Expect fine flour gold.',
+  rules:'Only two places on Cherokee NF allow gold collecting. No digging into bedrock, no motors.',src:'https://www.fs.usda.gov/r08/cherokee/about-area/faqs',srcName:'Forest Service FAQ',photoQ:'Coker Creek gold panning'},
+ {id:'tellico',cat:'gold',name:'Tellico River gold',lat:35.33,lon:-84.15,approx:true,zoom:12,hrs:3,drive:'~3 hr',
+  what:'Maybe more gold than Coker Creek, harder to work',info:'Big river, so harder to prospect. Check land status before you dig.',src:'https://raregoldnuggets.com/?p=1644',srcName:'raregoldnuggets.com',photoQ:'Tellico River'},
+ {id:'littleriver',cat:'gold',name:'Little River gold (Townsend)',lat:35.67,lon:-83.76,approx:true,zoom:12,hrs:2.5,drive:'~2.5 hr',
+  what:'Mostly fine gold, a few pickers',info:'Watch the Great Smoky Mountains National Park line: no collecting inside the park.',src:'https://raregoldnuggets.com/?p=1644',srcName:'raregoldnuggets.com',photoQ:'Little River Townsend'},
+ {id:'consolidated',cat:'gold',name:'Consolidated Gold Mine, Dahlonega',lat:34.53695,lon:-83.97303,zoom:15,hrs:4,drive:'~4 hr',
+  what:'Underground mine tour plus panning',info:'Dahlonega was the center of US gold mining before California.',photoQ:'Consolidated Gold Mine Dahlonega'},
+ // ---- Fee digs ----
+ {id:'graves',cat:'dig',name:'Graves Mountain, GA',lat:33.7415,lon:-82.5243,zoom:15,hrs:6,drive:'~6 hr',
+  what:'Best pick for valuable specimens: rutile, lazulite, rainbow hematite',info:'Open for 3-day digs in spring and fall. Contact caretaker Clarence Norman Jr. Bring water; no shade.',src:'https://gamineral.org/ft/commercial/ftgravesmain.html',srcName:'Georgia Mineral Society',photoQ:'Graves Mountain rutile'},
+ {id:'mason',cat:'dig',name:"Mason's Ruby & Sapphire Mine",lat:35.2163,lon:-83.5305,zoom:15,hrs:4.5,drive:'~4.5 hr',
+  what:'Dig native ruby and sapphire yourself',info:'One all-day price, equipment supplied, open since 1950. No cell signal there.',src:'https://visitnc.com/listing/FVSt/mason-s-mine',srcName:'Visit NC',photoQ:"Mason's mine sapphire"},
+ {id:'gemmtn',cat:'dig',name:'Gem Mountain, Spruce Pine',lat:35.8727,lon:-82.0502,zoom:15,hrs:4.5,drive:'~4.5 hr',
+  what:'Aquamarine, emerald, tourmaline',info:'Ask for guided trips into their own mines, not just flume buckets.',src:'https://ourstate.com/precious-stones',srcName:'Our State',photoQ:'Spruce Pine aquamarine'},
+ {id:'emerald',cat:'dig',name:'Emerald Hollow Mine, Hiddenite',lat:35.9137,lon:-81.0829,zoom:15,hrs:6,drive:'~6 hr',
+  what:'Only emerald mine open to the public',info:'Dig, sluice or creek. Open every day except Thanksgiving, Christmas Eve and Christmas.',src:'https://www.visithickorymetro.com/listing/emerald-hollow-mine/12/',srcName:'Visit Hickory Metro',photoQ:'Hiddenite emerald'},
+ {id:'crater',cat:'dig',name:'Crater of Diamonds State Park',lat:34.0325,lon:-93.6751,zoom:15,hrs:7,drive:'~7 hr',
+  what:'Real diamonds, $15 to dig',info:'37,000+ diamonds found since 1972. A 6.03-carat stone turned up in fall 2026.',src:'https://www.fox5dc.com/news/man-finds-6-carat-diamond-famed-arkansas-state-park-we-got-big-one',srcName:'Fox 5',photoQ:'Crater of Diamonds'},
+ {id:'wegner',cat:'dig',name:'Wegner Crystal Mines, Mount Ida',lat:34.5141,lon:-93.6412,zoom:15,hrs:7.5,drive:'~7.5 hr',
+  what:'Clear and phantom quartz clusters',info:'Open 7 days March 15 to Dec 1, weekdays in winter. Great Whatnot material.',src:'https://wegner.pairsite.com/DigYourOwn.html',srcName:'Wegner',photoQ:'Arkansas phantom quartz'},
+ // ---- For sale ----
+ {id:'q2384',cat:'sale',name:'Blue-stone quarry, 2384 Double Top Rd',lat:36.43,lon:-84.95,approx:true,zoom:14,hrs:.2,drive:'Minutes away',
+  what:'8.5 acres, former quarry, $324,900',info:'Mined for "Jamestown Blue Stone." Roads in place. Agent Craig Hughes, 931-284-9098.',src:'https://www.cityfeet.com/cont/listing/2384-doubletop-rd-jamestown-tn-38556/cs42136045',srcName:'Cityfeet listing'},
+ {id:'q2726',cat:'sale',name:'Rock quarry, 2726 Double Top Rd',lat:36.44,lon:-84.96,approx:true,zoom:14,hrs:.2,drive:'Minutes away',
+  what:'15.94 acres with pasture and quarry, $259,000',info:'Seen on a listing site; confirm it is still for sale.',src:'https://realmo.com/mining-land/for-sale/tn/monterey/',srcName:'Realmo'},
+ {id:'monterey',cat:'sale',name:'600 acres with mine shaft, Monterey',lat:36.15,lon:-85.27,approx:true,zoom:13,hrs:.8,drive:'~45 min',
+  what:'Creek, bluffs, an underground mine shaft',info:'Listing tells buyers to check the shaft themselves. Probably coal; confirm.',src:'https://realmo.com/listing/dripping-springs-rd-monterey-tn-38574/20805073',srcName:'Realmo'},
+ {id:'allred',cat:'sale',name:'700+ acres with sandstone quarry, Allred',lat:36.36,lon:-85.16,approx:true,zoom:13,hrs:.6,drive:'~35 min',
+  what:'$1,599,998, quarry plus 3 oil wells',info:'ATV trails and hardwoods.',src:'https://www.lakehouse.com/700-ac-puncheon-creek-lane-allred-tennessee-38542-p7066207.html',srcName:'Lakehouse listing'},
+ {id:'wolfriver',cat:'sale',name:'Wolf River farm with saltpeter cave',lat:36.53197,lon:-84.91509,zoom:14,hrs:.3,drive:'~12 mi from Jamestown',
+  what:'War of 1812 saltpeter mine in a cave',info:'About 2,500 ft of river and 70 acres of pasture. Price not shown.',src:'https://www.whitetailproperties.com/hunting-land/tennessee/fentress/fentress-co-tn-9334-gribble',srcName:'Whitetail Properties'},
+ {id:'sparta',cat:'sale',name:'Old limestone quarry, Sparta',lat:35.93,lon:-85.47,approx:true,zoom:14,hrs:1,drive:'~1 hr',
+  what:'25.5 acres with tunnels, was $119,000',info:'Off market now; worth a call to the owner.',src:'https://www.landandfarm.com/property/old-limestone-quarry-3252886/',srcName:'Land and Farm'},
+ {id:'henly',cat:'sale',name:'Henly Hill Gold Mine, Robbins NC',lat:35.43,lon:-79.59,approx:true,zoom:14,hrs:7,drive:'~7 hr',
+  what:'30 acres, real old gold mine, $315,000',info:'Worked in the late 1800s and early 1900s. Older listing; confirm.',src:'https://www.landandfarm.com/property/henly-hill-gold-mine-willcox-30-acres-30961160/',srcName:'Land and Farm'},
+ {id:'etowah',cat:'sale',name:'Etowah River gold tunnel, GA',lat:34.48,lon:-84.03,approx:true,zoom:14,hrs:4,drive:'~4 hr',
+  what:'191 acres, gold-rush tunnel the river runs through',info:'In the Dahlonega gold belt. Price on request.',src:'https://vinsondoverrealty.com/EtowahRiverTunnel.html',srcName:'Dover Realty'},
+ {id:'gemvalley',cat:'sale',name:'Gem Valley (closed fee dig), Ashe Co. NC',lat:36.42,lon:-81.47,approx:true,zoom:13,hrs:5,drive:'~5 hr',
+  what:'Off-market lead: family gem mine not opening in 2026',info:'Ran 20+ years. Worth a polite call.',src:'https://www.facebook.com/gemvalleync/',srcName:'Facebook post'}
+];
+
+const SKY = `
+<h3>Free satellite and AI tools, ranked for you</h3>
+<div class="item" style="display:block"><h4>1. Planet AI (the one you saw)</h4><p>Launched to the public Nov 5, 2026 at ai.planet.com, free for now. You chat with a map to search 10+ years of near-daily imagery: describe a feature ("quarry", "fresh dirt") instead of giving coordinates, and get side-by-side and timelapse comparisons.</p><div class="btns"><a class="btn p" href="https://ai.planet.com/" target="_blank" rel="noopener">Open Planet AI</a></div></div>
+<div class="item" style="display:block"><h4>2. Esri World Imagery (in this app)</h4><p>Sharpest free imagery for Tennessee. Use the Esri Wayback link on any spot to flip through older captures and see when a pit or quarry appeared.</p></div>
+<div class="item" style="display:block"><h4>3. USGS 3DEP LiDAR (in this app)</h4><p>Bare earth at 1 m or better. This is what finds hidden diggings. Raw point clouds download free from LidarExplorer.</p><div class="btns"><a class="btn" href="https://apps.nationalmap.gov/lidar-explorer/" target="_blank" rel="noopener">LidarExplorer</a></div></div>
+<div class="item" style="display:block"><h4>4. Copernicus / Sentinel-2</h4><p>Free 10 m imagery every few days, with infrared bands for mapping rock and soil types.</p><div class="btns"><a class="btn" href="https://browser.dataspace.copernicus.eu/" target="_blank" rel="noopener">Copernicus Browser</a></div></div>
+<div class="item" style="display:block"><h4>5. Radar satellites: ICEYE and Umbra open data</h4><p>ICEYE opened part of its radar archive (2023-2026) in a public Amazon S3 bucket. Umbra puts a free subset on AWS Open Data. Radar sees through cloud, but coverage is limited to their chosen sites.</p></div>
+<div class="item" style="display:block"><h4>6. SkyFi open data</h4><p>Free imagery from several providers in one app, including Satellogic sample images around 1 m. Paid tasking if you ever need a fresh shot of one property.</p><div class="btns"><a class="btn" href="https://skyfi.com/en/products/open-data" target="_blank" rel="noopener">SkyFi open data</a></div></div>
+<p class="muted">Straight talk: no free source gives live, on-demand sub-meter photos. For land and rock hunting, LiDAR plus Esri imagery plus Wayback history beats every "spy satellite" app.</p>`;
+
+const HOW = `
+<h3>Find old diggings in 5 minutes</h3>
+<div class="item" style="display:block"><h4>1. Start from a known mine</h4><p>Turn on "Old mines" and tap dots near you. Old prospects cluster, so the ground around a recorded one is where unrecorded ones hide.</p></div>
+<div class="item" style="display:block"><h4>2. Strip the trees</h4><p>Turn on LiDAR and zoom to 15-17. Look for round pits (prospect holes), straight ditches (trenches), fans of rubble below them (dumps) and flat cuts in hillsides (quarries and adits).</p></div>
+<div class="item" style="display:block"><h4>3. Check it in daylight</h4><p>Flip to satellite and Wayback history. Bare ground or a road to the spot means people still use it.</p></div>
+<div class="item" style="display:block"><h4>4. Pin it, then find the owner</h4><p>Drop a pin with notes. Look up the parcel owner on the Tennessee property viewer and ask permission.</p><div class="btns"><a class="btn" href="https://tnmap.tn.gov/assessment/" target="_blank" rel="noopener">TN property viewer</a></div></div>
+<div class="item" style="display:block"><h4>5. Stay safe and legal</h4><p>Never enter old shafts or adits. State parks, Corps lakes, Big South Fork and wildlife areas don't allow taking rocks to sell.</p></div>`;
+
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)};
+
+const sv=store.get('view',null);
+const map=L.map('map',{zoomControl:false,attributionControl:true,maxZoom:20}).setView(sv&&sv[0]?sv[0]:[35.9,-85.2],sv&&sv[1]?sv[1]:8);
+L.control.zoom({position:'bottomleft'}).addTo(map);
+L.control.scale({imperial:true,metric:false,position:'bottomleft'}).addTo(map);
+
+/* ---------- base layers ---------- */
+const esri='https://server.arcgisonline.com/ArcGIS/rest/services/';
+const bases={
+ sat:{name:'Satellite, sharpest (Esri World Imagery)',note:'Newest high-res mosaic; ~30-60 cm in most of TN',l:L.tileLayer(esri+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery &copy; Esri, Maxar, Earthstar'})},
+ naip:{name:'USGS aerial (NAIP)',note:'Government leaf-on aerial photos',l:L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:16,attribution:'USGS The National Map'})},
+ s2:{name:'Sentinel-2 cloudless',note:'10 m, cloud-free; good for big-picture geology',l:L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2021_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:18,maxNativeZoom:15,attribution:'Sentinel-2 cloudless by EOX (Copernicus data)'})},
+ topo:{name:'USGS topo map',note:'Current USGS topo with mine and quarry names',l:L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:16,attribution:'USGS The National Map'})},
+ otm:{name:'OpenTopoMap',note:'Contours, trails, springs',l:L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap'})}
+};
+/* 3DEP LiDAR via ArcGIS exportImage, tiled */
+const Ex=L.TileLayer.extend({getTileUrl(c){const s=256,m=this._map;const a=L.CRS.EPSG3857.project(m.unproject([c.x*s,(c.y+1)*s],c.z)),b=L.CRS.EPSG3857.project(m.unproject([(c.x+1)*s,c.y*s],c.z));
+ return 'https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox='+[a.x,a.y,b.x,b.y].join(',')+'&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&renderingRule='+encodeURIComponent(JSON.stringify({rasterFunction:this.options.fn}))+'&f=image'}});
+const overlays={
+ lidar:{name:'LiDAR bare earth (multi-direction hillshade)',note:'Trees stripped away. Pits, trenches, dumps and quarry cuts pop out. Zoom in past 14.',l:new Ex('',{fn:'Hillshade Multidirectional',opacity:.75,minZoom:9,maxZoom:20,attribution:'USGS 3DEP lidar'})},
+ slope:{name:'LiDAR slope map',note:'Steep cuts and old highwalls light up',l:new Ex('',{fn:'Slope Map',opacity:.6,minZoom:9,maxZoom:20,attribution:'USGS 3DEP'})},
+ tint:{name:'LiDAR elevation tint',note:'Color by height; find ridges and hollows',l:new Ex('',{fn:'Hillshade Elevation Tinted',opacity:.6,minZoom:8,maxZoom:20,attribution:'USGS 3DEP'})},
+ mines:{name:'Old mines and prospects (USGS MRDS)',note:'Every recorded mine, prospect and occurrence. Tap a dot for its record.',l:L.tileLayer.wms('https://mrdata.usgs.gov/services/wms/mrds?',{layers:'mrds',format:'image/png',transparent:true,version:'1.1.1',minZoom:6,attribution:'USGS MRDS'})},
+ labels:{name:'Roads and place names',note:'Labels on top of satellite',l:L.layerGroup([L.tileLayer(esri+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19}),L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})])}
+};
+let baseKey=store.get('base','sat');if(!bases[baseKey])baseKey='sat';
+bases[baseKey].l.addTo(map);
+let tok=0,tbad=0;const watch=l=>{l.on('tileload',()=>tok++);l.on('tileerror',()=>{tbad++;if(tbad>6&&tok===0)document.getElementById('blocked').style.display='block'})};Object.values(bases).forEach(b=>watch(b.l));
+let on=store.get('ov',{labels:true});
+for(const k in on)if(on[k]&&overlays[k])overlays[k].l.addTo(map);
+const setBase=k=>{map.removeLayer(bases[baseKey].l);baseKey=k;bases[k].l.addTo(map);bases[k].l.bringToBack();store.set('base',k)};
+const setOv=(k,v)=>{on[k]=v;v?overlays[k].l.addTo(map):map.removeLayer(overlays[k].l);store.set('ov',on);syncFabs()};
+const syncFabs=()=>{$('#fLidar').classList.toggle('on',!!on.lidar);$('#fMines').classList.toggle('on',!!on.mines)};
+$('#fLidar').onclick=()=>{setOv('lidar',!on.lidar);if(on.lidar&&map.getZoom()<13)toast('Zoom in close to see old diggings');};
+$('#fMines').onclick=()=>{setOv('mines',!on.mines);if(on.mines&&map.getZoom()<8)map.setZoom(8)};
+syncFabs();
+
+/* ---------- spots ---------- */
+const CATS={near:{n:'Near home',c:'#3fc1a5'},dig:{n:'Fee digs',c:'#f2c14e'},gold:{n:'Gold',c:'#ffd700'},lost:{n:'Lost leads',c:'#d6127e'},sale:{n:'For sale',c:'#4ea8f2'},closed:{n:'Closed / no-collect',c:'#8a99a0'}};
+let catOn=store.get('cats',Object.fromEntries(Object.keys(CATS).map(k=>[k,true])));
+const icon=(c,approx)=>L.divIcon({className:'',iconSize:[40,40],iconAnchor:[20,20],html:`<div style="margin:7px;width:26px;height:26px;border-radius:50%;background:${c};border:3px solid ${approx?'#fff8':'#0d1c24'};box-shadow:0 0 0 2px ${c}66,0 2px 6px #0008;${approx?'border-style:dashed':''}"></div>`});
+const spotLayer=L.layerGroup().addTo(map);const markers={};
+const drawSpots=()=>{spotLayer.clearLayers();for(const s of SPOTS){if(!catOn[s.cat])continue;const m=L.marker([s.lat,s.lon],{icon:icon(CATS[s.cat].c,s.approx),title:s.name}).on('click',()=>openSpot(s.id));m.addTo(spotLayer);markers[s.id]=m}};
+drawSpots();
+
+/* ---------- pins ---------- */
+let pins=store.get('pins',[]);const pinLayer=L.layerGroup().addTo(map);
+const drawPins=()=>{pinLayer.clearLayers();pins.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,26],html:'<svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 23s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13z" fill="#d6127e" stroke="#fff" stroke-width="1.5"/></svg>'})}).bindPopup(()=>`<b>${esc(p.name||'My pin')}</b><br>${esc(p.note||'')}<br><span class="muted">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</span>`).addTo(pinLayer))};
+drawPins();
+let pinMode=false;$('#fPin').onclick=()=>{pinMode=!pinMode;document.body.classList.toggle('pinmode',pinMode);$('#fPin').classList.toggle('on',pinMode);if(pinMode)toast('Tap the map to drop a pin')};
+
+/* ---------- map clicks ---------- */
+map.on('click',e=>{
+ if(pinMode){pins.push({lat:e.latlng.lat,lon:e.latlng.lng,name:'Pin '+(pins.length+1),note:'',t:Date.now()});store.set('pins',pins);drawPins();pinMode=false;document.body.classList.remove('pinmode');$('#fPin').classList.remove('on');show('pins');toast('Pin saved');return}
+ if(on.mines&&map.getZoom()>=8){const sz=map.getSize(),b=map.getBounds(),p=map.latLngToContainerPoint(e.latlng);
+  const u='https://mrdata.usgs.gov/services/wms/mrds?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=mrds&query_layers=mrds&styles=&srs=EPSG:4326&info_format=text/html&feature_count=5&bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',')+'&width='+sz.x+'&height='+sz.y+'&x='+Math.round(p.x)+'&y='+Math.round(p.y);
+  L.popup({maxWidth:320}).setLatLng(e.latlng).setContent(`<b>USGS mine records here</b><iframe src="${u}" style="width:290px;height:200px;border:0;background:#fff;border-radius:6px;margin-top:6px"></iframe><br><a href="${u}" target="_blank" rel="noopener">Open full record</a>`).openOn(map)}
+});
+const center=()=>map.getCenter();
+const upd=()=>{const c=center();$('#coord').textContent=c.lat.toFixed(5)+', '+c.lng.toFixed(5)+'  z'+map.getZoom();store.set('view',[[c.lat,c.lng],map.getZoom()])};
+map.on('moveend',upd);upd();
+$('#coord').onclick=async()=>{const c=center();try{await navigator.clipboard.writeText(c.lat.toFixed(6)+', '+c.lng.toFixed(6));toast('Coordinates copied')}catch(e){toast(c.lat.toFixed(6)+', '+c.lng.toFixed(6))}};
+$('#fMe').onclick=()=>{if(!navigator.geolocation)return toast('Location not available');navigator.geolocation.getCurrentPosition(p=>{const ll=[p.coords.latitude,p.coords.longitude];map.setView(ll,15);L.circleMarker(ll,{radius:8,color:'#fff',fillColor:'#3fc1a5',fillOpacity:1}).addTo(map)},()=>toast('Location blocked'),{enableHighAccuracy:true})};
+
+/* ---------- outside links ---------- */
+const links=(lat,lon,name)=>{const q=encodeURIComponent(name||'');return [
+ ['Google Earth 3D',`https://earth.google.com/web/@${lat},${lon},400a,1500d,35y,0h,45t,0r`],
+ ['Google Maps satellite',`https://www.google.com/maps/@${lat},${lon},1200m/data=!3m1!1e3`],
+ ['Photos',`https://www.google.com/search?tbm=isch&q=${q}`],
+ ['Old topo maps (TopoView)',`https://ngmdb.usgs.gov/topoview/viewer/#15/${lat}/${lon}`],
+ ['Imagery history (Esri Wayback)',`https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C16`],
+ ['LiDAR downloads (USGS)','https://apps.nationalmap.gov/lidar-explorer/'],
+ ['Planet AI search','https://ai.planet.com/'],
+ ['Directions',`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`]]};
+const linkBtns=(lat,lon,name)=>'<div class="btns">'+links(lat,lon,name).map(([t,u])=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${t}</a>`).join('')+'</div>';
+
+/* ---------- panel ---------- */
+const sheet=$('#sheet');$('#grab').onclick=()=>sheet.classList.toggle('min');
+const TABS={spots:'Spots',layers:'Layers',pins:'My pins',sky:'Satellite + AI',how:'How to hunt'};
+let tab='spots';
+const show=t=>{tab=t;sheet.classList.remove('min');render()};
+function render(){
+ $('#tabs').innerHTML=Object.entries(TABS).map(([k,n])=>`<button class="tab ${k===tab?'on':''}" data-t="${k}">${n}</button>`).join('');
+ const B=$('#body');
+ if(tab==='spots'){
+  const list=SPOTS.filter(s=>catOn[s.cat]).sort((a,b)=>(a.hrs||9)-(b.hrs||9));
+  B.innerHTML=`<div class="chips">${Object.entries(CATS).map(([k,c])=>`<button class="chip ${catOn[k]?'on':''}" data-c="${k}"><span class="dot" style="background:${c.c}"></span>${c.n}</button>`).join('')}</div>`+
+  list.map(s=>`<div class="item" data-s="${s.id}"><span class="dot" style="background:${CATS[s.cat].c};margin-top:5px"></span><div><h4>${esc(s.name)}${s.approx?'<span class="badge">approx. pin</span>':''}</h4><p>${esc(s.what)}</p><p>${esc(s.drive||'')}</p></div></div>`).join('')+`<p class="muted">Dashed pins are best guesses, not exact spots. Checked Dec 2, 2026.</p>`;
+ } else if(tab==='layers'){
+  B.innerHTML=`<h3>Ground view</h3>`+Object.entries(bases).map(([k,b])=>`<div class="row"><label><input type="radio" name="b" value="${k}" ${k===baseKey?'checked':''}><span>${b.name}<small>${b.note}</small></span></label></div>`).join('')+
+  `<h3>Layers on top</h3>`+Object.entries(overlays).map(([k,o])=>`<div class="row"><label><input type="checkbox" data-o="${k}" ${on[k]?'checked':''}><span>${o.name}<small>${o.note}</small></span></label>${o.l.setOpacity?`<input type="range" min="0.1" max="1" step="0.05" value="${o.l.options.opacity??1}" data-op="${k}" aria-label="Opacity">`:''}</div>`).join('')+
+  `<div class="warn">Best trick: satellite on, LiDAR on at about 60%, zoom to 15-17. Round pits, straight trenches and fan-shaped dumps in the woods are old diggings.</div>`;
+ } else if(tab==='pins'){
+  B.innerHTML=`<p class="muted">Tap the pin button, then the map. Pins stay on this device.</p>`+(pins.length?pins.map((p,i)=>`<div class="item" data-p="${i}" style="display:block"><h4>${esc(p.name)}</h4><p>${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</p></div>`).join(''):'<p>No pins yet.</p>')+
+  (pins.length?`<div class="btns"><button class="btn" id="copyPins">Copy all pins</button></div>`:'');
+ } else if(tab==='sky'){ B.innerHTML=SKY; }
+ else B.innerHTML=HOW;
+ B.scrollTop=0;bind();
+}
+function openSpot(id){const s=SPOTS.find(x=>x.id===id);if(!s)return;tab='spot';sheet.classList.remove('min');map.flyTo([s.lat,s.lon],Math.max(map.getZoom(),s.zoom||14),{duration:.8});
+ $('#body').innerHTML=`<div class="detail"><button class="btn" id="back">Back to list</button><h3><span class="dot" style="background:${CATS[s.cat].c}"></span> ${esc(s.name)}</h3>
+ <p><b>${esc(s.what)}</b></p><p>${esc(s.info)}</p>${s.rules?`<div class="warn">${esc(s.rules)}</div>`:''}
+ <p class="muted">${esc(s.drive||'')}${s.approx?' · Pin is approximate':''}</p>
+ ${s.src?`<p class="muted">Source: <a href="${esc(s.src)}" target="_blank" rel="noopener">${esc(s.srcName||'link')}</a></p>`:''}
+ <div class="btns"><button class="btn p" id="lid">See it in LiDAR</button></div>${linkBtns(s.lat,s.lon,s.name+' '+(s.photoQ||''))}</div>`;
+ $('#body').scrollTop=0;
+ $('#back').onclick=()=>show('spots');$('#lid').onclick=()=>{if(!on.lidar)setOv('lidar',true);map.setView([s.lat,s.lon],Math.max(15,map.getZoom()))};
+}
+function openPin(i){const p=pins[i];map.flyTo([p.lat,p.lon],Math.max(map.getZoom(),15));
+ $('#body').innerHTML=`<button class="btn" id="back">Back</button><h3>Edit pin</h3><input id="pn" value="${esc(p.name)}" style="width:100%;padding:10px;background:#0d1c24;border:1px solid var(--line);border-radius:8px;font-size:16px;margin-bottom:8px"><textarea id="pt" placeholder="What did you see? Pit, dump, quarry cut...">${esc(p.note)}</textarea>
+ <div class="btns"><button class="btn p" id="ps">Save</button><button class="btn" id="pd">Delete</button></div>${linkBtns(p.lat,p.lon,'')}`;
+ $('#back').onclick=()=>show('pins');$('#ps').onclick=()=>{p.name=$('#pn').value;p.note=$('#pt').value;store.set('pins',pins);drawPins();show('pins')};
+ $('#pd').onclick=()=>{if($('#pd').dataset.sure){pins.splice(i,1);store.set('pins',pins);drawPins();show('pins')}else{$('#pd').dataset.sure=1;$('#pd').textContent='Tap again to delete'}};
+}
+function bind(){
+ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{catOn[b.dataset.c]=!catOn[b.dataset.c];store.set('cats',catOn);drawSpots();render()});
+ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>openSpot(b.dataset.s));
+ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>openPin(+b.dataset.p));
+ document.querySelectorAll('input[name=b]').forEach(r=>r.onchange=()=>setBase(r.value));
+ document.querySelectorAll('[data-o]').forEach(c=>c.onchange=()=>setOv(c.dataset.o,c.checked));
+ document.querySelectorAll('[data-op]').forEach(r=>r.oninput=()=>overlays[r.dataset.op].l.setOpacity(+r.value));
+ const cp=$('#copyPins');if(cp)cp.onclick=async()=>{const t=pins.map(p=>`${p.name}\t${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}\t${p.note}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Pins copied')}catch(e){toast('Copy blocked')}};
+}
+$('#sf').onsubmit=e=>{e.preventDefault();const v=$('#q').value.trim();const m=v.match(/^\s*(-?\d+(\.\d+)?)\s*[, ]\s*(-?\d+(\.\d+)?)\s*$/);
+ if(m){map.setView([+m[1],+m[3]],16);return}const s=SPOTS.find(x=>x.name.toLowerCase().includes(v.toLowerCase()));if(s)openSpot(s.id);else toast('Try a spot name or "36.27, -84.98"')};
+render();
+}
+</script>
+</body>
+</html>
