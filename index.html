@@ -106,6 +106,18 @@ textarea{width:100%;min-height:70px;background:#0d1c24;border:1px solid var(--li
 <script>
 // Rock Radar data. Checked Dec 2, 2026. "approx": true means the pin is a best guess.
 const SPOTS = [
+ // ---- Buffalo Cove celestite ----
+ {id:'bcquarry',cat:'cel',name:'Buffalo Cove celestite quarry (Joe Young / Youngs quarry)',lat:36.38009,lon:-84.97413,zoom:16,hrs:.3,drive:'Near Jamestown, minutes away',
+  what:'The documented celestite quarry: sky-blue strontium crystals in limestone',info:'USGS geologist T. L. Kesler (1944) found celestite with dolomite and calcite in the top beds of the Glen Dean limestone along the slopes of the cove, plus loose crystals and crystal groups in the limestone. He estimated 2,148 tons of celestite in the block around this quarry. Mindat lists Jamestown celestine crystals up to 5 inches. Private land: get owner permission.',
+  rules:'Old quarry on private land. Find the owner on the TN property viewer and ask before you go.',src:'https://www.usgs.gov/publications/celestite-buffalo-cove-fentress-county-tennessee',srcName:'USGS: Celestite in Buffalo Cove (Kesler 1944)',photoQ:'celestite crystals Tennessee'},
+ {id:'bcbeatty',cat:'cel',name:'Richard Beatty Property (celestite occurrence)',lat:36.36839,lon:-84.98663,zoom:16,hrs:.3,drive:'Near Jamestown',
+  what:'USGS-recorded strontium (celestite) occurrence',info:'Listed in the USGS mineral database as a celestite occurrence on the south side of the cove. Old ownership name; land may have changed hands.',src:'https://mineralresourcemap.com/detail/10275071',srcName:'USGS MRDS record',photoQ:'celestite'},
+ {id:'bcgernt',cat:'cel',name:'Gernt Heirs Property #1 (celestite occurrence)',lat:36.36589,lon:-84.96073,zoom:16,hrs:.3,drive:'Near Jamestown',
+  what:'USGS-recorded celestite occurrence',info:'From the 1942 Bureau of Mines war-minerals file. Ernest Gernt of Jamestown first flame-tested the rock and kicked off the study. A Gernt Heirs #2 site is also recorded nearby.',src:'https://mineralresourcemap.com/detail/10129718',srcName:'USGS MRDS record',photoQ:'celestite'},
+ {id:'bc237',cat:'sale',name:'237 acres on Buffalo Cove Ln',lat:36.372,lon:-84.985,approx:true,zoom:14,hrs:.3,drive:'In the celestite cove',
+  what:'237 acres, listed about $999,900 to $1,050,000',info:'Listing sites show different prices (one shows a $150k cut). MLS 3145917, listed by Amber Flynn, The Real Estate Collective. I could not open the listing text to confirm what it says about celestine. Ask the agent for the mineral rights and any quarry or mine history.',src:'https://www.byowner.com/county/tennessee/fentress-county/property-type=land',srcName:'Listing search'},
+ {id:'bclots',cat:'sale',name:'5-acre lots on Buffalo Cove Ln',lat:36.376,lon:-84.99,approx:true,zoom:14,hrs:.3,drive:'In the celestite cove',
+  what:'About 5.16 acres for $79,900, and Lot 8 (5.41 acres) for $45,000',info:'Wooded tracts near the cove. Check where each lot sits relative to the Glen Dean limestone slopes and old diggings using LiDAR before you call.',src:'https://www.homes.com/fentress-county-tn/land-for-sale/',srcName:'Homes.com'},
  // ---- Near home ----
  {id:'roaring',cat:'near',name:'Roaring River geodes (Hilham)',lat:36.3833,lon:-85.35,zoom:13,hrs:1,drive:'~1 hr from Grimsley',
   what:'Quartz and calcite geodes in creek gravel',info:'Overton County is the heart of Tennessee geode country. The Fort Payne limestone drops geodes into the Roaring River and its creeks. Best at low water, late summer and fall.',
@@ -241,12 +253,14 @@ $('#fMines').onclick=()=>{setOv('mines',!on.mines);if(on.mines&&map.getZoom()<8)
 syncFabs();
 
 /* ---------- spots ---------- */
-const CATS={near:{n:'Near home',c:'#3fc1a5'},dig:{n:'Fee digs',c:'#f2c14e'},gold:{n:'Gold',c:'#ffd700'},lost:{n:'Lost leads',c:'#d6127e'},sale:{n:'For sale',c:'#4ea8f2'},closed:{n:'Closed / no-collect',c:'#8a99a0'}};
+const CATS={cel:{n:'Celestite',c:'#7fd3ff'},near:{n:'Near home',c:'#3fc1a5'},dig:{n:'Fee digs',c:'#f2c14e'},gold:{n:'Gold',c:'#ffd700'},lost:{n:'Lost leads',c:'#d6127e'},sale:{n:'For sale',c:'#4ea8f2'},closed:{n:'Closed / no-collect',c:'#8a99a0'}};
 let catOn=store.get('cats',Object.fromEntries(Object.keys(CATS).map(k=>[k,true])));
+if(catOn.cel===undefined)catOn.cel=true;
 const icon=(c,approx)=>L.divIcon({className:'',iconSize:[40,40],iconAnchor:[20,20],html:`<div style="margin:7px;width:26px;height:26px;border-radius:50%;background:${c};border:3px solid ${approx?'#fff8':'#0d1c24'};box-shadow:0 0 0 2px ${c}66,0 2px 6px #0008;${approx?'border-style:dashed':''}"></div>`});
 const spotLayer=(L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:38,spiderfyOnMaxZoom:true,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({className:'',html:'<div class="mc">'+c.getChildCount()+'</div>',iconSize:[44,44]})}):L.layerGroup()).addTo(map);const markers={};
 const drawSpots=()=>{spotLayer.clearLayers();for(const s of SPOTS){if(!catOn[s.cat])continue;const m=L.marker([s.lat,s.lon],{icon:icon(CATS[s.cat].c,s.approx),title:s.name}).on('click',()=>openSpot(s.id));m.addTo(spotLayer);markers[s.id]=m}};
 drawSpots();
+L.circle([36.374,-84.977],{radius:2300,color:'#7fd3ff',weight:2,dashArray:'6 6',fillOpacity:.05,interactive:true}).bindPopup('<b>Buffalo Cove celestite zone</b><br>Kesler (1944): a dozen or more quarry sites like the Youngs quarry may sit on the ridges between the ravines around this cove. Turn on LiDAR and look along the slopes.').addTo(map);
 
 /* ---------- pins ---------- */
 let pins=store.get('pins',[]);const pinLayer=L.layerGroup().addTo(map);
