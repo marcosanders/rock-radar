@@ -88,6 +88,7 @@ textarea{width:100%;min-height:70px;background:#0d1c24;border:1px solid var(--li
 <div class="fabs">
   <button class="fab" id="fLidar" title="LiDAR bare earth">LiDAR</button>
   <button class="fab" id="fMines" title="Old USGS mines">Mines</button>
+  <button class="fab" id="fGeo" title="Rock types">Rocks</button>
   <button class="fab" id="fPin" title="Drop a pin"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/></svg></button>
   <button class="fab sm" id="fZin" title="Zoom in" aria-label="Zoom in">+</button>
   <button class="fab sm" id="fZout" title="Zoom out" aria-label="Zoom out">&minus;</button>
@@ -149,9 +150,18 @@ const SPOTS = [
   what:'World-class fluorite, golden calcite, barite',info:'Nyrstar paused its Middle Tennessee mines Dec 1, 2023 and announced a sale to Korea Zinc. No public access. Old local collections and estate sales are the play. A top Elmwood calcite was listed at $2,495.',
   src:'https://www.carthagecourier.com/?p=272387',srcName:'Carthage Courier',photoQ:'Elmwood mine fluorite calcite'},
  // ---- Lost leads ----
- {id:'craborchard',cat:'lost',name:'Crab Orchard LOST fluorite',lat:35.91,lon:-84.86,approx:true,zoom:13,hrs:1,drive:'~1 hr',
-  what:'1927 report: "exceptionally pure" fluorspar, never found again',info:'From Laurence (1963), your PDF. A 1933 USGS map put a fluorite symbol just east of Crab Orchard, 18 miles west of Harriman. A railroad geologist guessed Mississippian limestone along the old Tennessee Central line east of town. Turn on LiDAR and trace old rail cuts and pits.',
-  src:'https://collections.leventhalmap.org/search/commonwealth:ft84cd61k',srcName:'1933 USGS Tennessee River Basin map',photoQ:'fluorite Tennessee'},
+ {id:'craborchard',cat:'lost',name:'Crab Orchard fluorite: the lead',lat:35.9085,lon:-84.8780,zoom:13,hrs:1,drive:'~1 hr',
+  what:'1927: "exceptionally pure" fluorspar about 20 mi west of Harriman. Never relocated.',info:'Pin is the town of Crab Orchard. The railroad geologist placed it in Mississippian limestone along the old Tennessee Central line EAST of town. That limestone is the same rock the big Crab Orchard quarry mines today, and the old rail line still runs from that quarry to Rockwood through Ozone. Tap the pink dashed zone for the hunt area, then the 3 pink target pins.',
+  src:'https://pubs.usgs.gov/ar/54/report.pdf',srcName:'USGS 1933 report (mineral map compiled)',photoQ:'Tennessee fluorite limestone'},
+ {id:'co_quarry',cat:'lost',name:'Target 1: Crab Orchard limestone quarry (Lhoist)',lat:35.90722,lon:-84.86639,zoom:15,hrs:1,drive:'~1 hr',
+  what:'Exact spot (USGS and Mindat coords): working limestone mine in Mississippian Monteagle Limestone, on the old TC rail line',info:'Best match to the 1927 clue: Mississippian limestone, east of Crab Orchard, on the Tennessee Central railroad. Fluorite in this kind of limestone shows up as purple or clear cubes and veins in cracks and pockets. It is an active mine (Lhoist, 10583 Hwy 70 E, Crab Orchard), so no walk-ins. Ask them about a club field trip or permission to look through waste rock. Mindat has no fluorite listed here yet, so a find would be a real rediscovery.',
+  src:'https://www.mindat.org/loc-127988.html',srcName:'Mindat: Crab Orchard quarry',photoQ:'Crab Orchard Tennessee limestone quarry'},
+ {id:'co_rail',cat:'lost',name:'Target 2: Old TC rail cuts toward Ozone',lat:35.8940,lon:-84.8350,approx:true,zoom:15,hrs:1,drive:'~1 hr',
+  what:'Approx: rail and road cuts through the limestone east of the quarry',info:'The old Tennessee Central line runs from the quarry down past Ozone toward Rockwood. A 1920s railroad geologist would have seen fresh rock in these cuts. Use LiDAR and the Geology layer: look where the blue limestone color meets the rail line. Active rail is private, so stay off the tracks and get landowner OK for cuts next to it.',
+  src:'https://en.wikipedia.org/wiki/Tennessee_Central_Railway',srcName:'Tennessee Central Railway',photoQ:'Ozone Tennessee railroad'},
+ {id:'co_grassy',cat:'lost',name:'Target 3: Grassy Cove limestone window',lat:35.8300,lon:-84.9400,approx:true,zoom:13,hrs:1.25,drive:'~1.25 hr',
+  what:'Approx: a valley where the plateau cracked open and exposed the same limestone',info:'Grassy Cove is a sunken valley where the sandstone cap is eroded away and Mississippian limestone shows at the surface, with caves and sinks. Same rock family as the clue, just south of Crab Orchard. Mostly private farmland, so ask before you dig. Good place to learn what the limestone looks like up close.',
+  src:'https://en.wikipedia.org/wiki/Grassy_Cove,_Tennessee',srcName:'Grassy Cove (Wikipedia)',photoQ:'Grassy Cove Tennessee'},
  {id:'buckmiller',cat:'lost',name:'Buck Miller mine (silver-bearing tetrahedrite)',lat:35.33,lon:-84.20,approx:true,zoom:13,hrs:3,drive:'~3 hr',
   what:'"Lost" in 1963, written up in 1968',info:'Near Miller Mine Branch and Buck Branch off the Tellico River, about 15 miles NE of Coker Creek. Fagan (1968), "Mineralization at the Buck Miller copper mine," says it was found. Pair it with a Coker Creek gold trip.',
   src:'https://www.mindat.org/reference.php?id=31046',srcName:'Mindat reference list',photoQ:'tetrahedrite'},
@@ -251,6 +261,7 @@ const overlays={
  slope:{name:'LiDAR slope map',note:'Steep cuts and old highwalls light up',l:new Ex('',{fn:'Slope Map',opacity:.6,minZoom:9,maxZoom:20,attribution:'USGS 3DEP'})},
  tint:{name:'LiDAR elevation tint',note:'Color by height; find ridges and hollows',l:new Ex('',{fn:'Hillshade Elevation Tinted',opacity:.6,minZoom:8,maxZoom:20,attribution:'USGS 3DEP'})},
  mines:{name:'Old mines and prospects (USGS MRDS)',note:'Every recorded mine, prospect and occurrence. Tap a dot for its record.',l:L.tileLayer.wms('https://mrdata.usgs.gov/services/mrds?',{layers:'mrds',format:'image/png',transparent:true,version:'1.1.1',minZoom:6,attribution:'USGS MRDS'})},
+ geo:{name:'Rock types (geology map)',note:'Colors = rock type. Blue tones are limestone (where fluorite and geodes hide). Tap the map for the rock name.',l:L.tileLayer('https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png',{opacity:.55,maxZoom:20,maxNativeZoom:16,attribution:'Macrostrat geology'})},
  labels:{name:'Roads and place names',note:'Labels on top of satellite',l:L.layerGroup([L.tileLayer(esri+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19}),L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19})])}
 };
 let baseKey=store.get('base','sat');if(!bases[baseKey])baseKey='sat';
@@ -260,7 +271,8 @@ let on=store.get('ov',{labels:true});
 for(const k in on)if(on[k]&&overlays[k])overlays[k].l.addTo(map);
 const setBase=k=>{map.removeLayer(bases[baseKey].l);baseKey=k;bases[k].l.addTo(map);bases[k].l.bringToBack();store.set('base',k)};
 const setOv=(k,v)=>{on[k]=v;v?overlays[k].l.addTo(map):map.removeLayer(overlays[k].l);store.set('ov',on);syncFabs()};
-const syncFabs=()=>{$('#fLidar').classList.toggle('on',!!on.lidar);$('#fMines').classList.toggle('on',!!on.mines)};
+const syncFabs=()=>{$('#fGeo').classList.toggle('on',!!on.geo);$('#fLidar').classList.toggle('on',!!on.lidar);$('#fMines').classList.toggle('on',!!on.mines)};
+$('#fGeo').onclick=()=>{setOv('geo',!on.geo);if(on.geo)toast('Tap anywhere to see the rock type');};
 $('#fLidar').onclick=()=>{setOv('lidar',!on.lidar);if(on.lidar&&map.getZoom()<13)toast('Zoom in close to see old diggings');};
 $('#fMines').onclick=()=>{setOv('mines',!on.mines);if(on.mines&&map.getZoom()<8)map.setZoom(8)};
 syncFabs();
@@ -273,6 +285,7 @@ const icon=(c,approx)=>L.divIcon({className:'',iconSize:[40,40],iconAnchor:[20,2
 const spotLayer=(L.markerClusterGroup?L.markerClusterGroup({maxClusterRadius:38,spiderfyOnMaxZoom:true,showCoverageOnHover:false,iconCreateFunction:c=>L.divIcon({className:'',html:'<div class="mc">'+c.getChildCount()+'</div>',iconSize:[44,44]})}):L.layerGroup()).addTo(map);const markers={};
 const drawSpots=()=>{spotLayer.clearLayers();for(const s of SPOTS){if(!catOn[s.cat])continue;const m=L.marker([s.lat,s.lon],{icon:icon(CATS[s.cat].c,s.approx),title:s.name}).on('click',()=>openSpot(s.id));m.addTo(spotLayer);markers[s.id]=m}};
 drawSpots();
+L.polygon([[35.918,-84.890],[35.916,-84.850],[35.900,-84.808],[35.878,-84.795],[35.872,-84.812],[35.892,-84.850],[35.898,-84.888]],{color:'#d6127e',weight:2,dashArray:'6 6',fillOpacity:.06}).bindPopup('<b>Crab Orchard fluorite hunt zone</b><br>Mississippian limestone along the old Tennessee Central line, from Crab Orchard east past the quarry toward Ozone. This is where the 1927 report points. Turn on Rocks and LiDAR here. Private and rail land: ask first.').addTo(map);
 L.circle([36.374,-84.977],{radius:2300,color:'#7fd3ff',weight:2,dashArray:'6 6',fillOpacity:.05,interactive:true}).bindPopup('<b>Buffalo Cove celestite zone</b><br>Kesler (1944): a dozen or more quarry sites like the Youngs quarry may sit on the ridges between the ravines around this cove. Turn on LiDAR and look along the slopes.').addTo(map);
 
 /* ---------- pins ---------- */
@@ -284,6 +297,9 @@ let pinMode=false;$('#fPin').onclick=()=>{pinMode=!pinMode;document.body.classLi
 /* ---------- map clicks ---------- */
 map.on('click',e=>{
  if(pinMode){pins.push({lat:e.latlng.lat,lon:e.latlng.lng,name:'Pin '+(pins.length+1),note:'',t:Date.now()});store.set('pins',pins);drawPins();pinMode=false;document.body.classList.remove('pinmode');$('#fPin').classList.remove('on');show('pins');toast('Pin saved');return}
+ if(on.geo&&!on.mines){if(mob())sheet.classList.add('min');const pp=L.popup({maxWidth:300}).setLatLng(e.latlng).setContent('Reading the rock here...').openOn(map);
+  fetch('https://macrostrat.org/api/v2/geologic_units/map?lat='+e.latlng.lat.toFixed(5)+'&lng='+e.latlng.lng.toFixed(5)).then(r=>r.json()).then(j=>{const u=(j.success&&j.success.data||[])[0];if(!u){pp.setContent('No geology data here');return}
+   const lim=/limestone|dolomite|carbonate/i.test((u.lith||'')+' '+(u.name||''));pp.setContent(`<b>${esc(u.name||'Rock unit')}</b><br><span class="muted">${esc([u.b_int_name,u.t_int_name].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' to '))}</span><br>${esc(u.lith||'')}${lim?'<br><b style="color:#3fc1a5">Limestone: fluorite, calcite and geode country</b>':''}<br><small>${esc((u.descrip||'').slice(0,260))}</small>`)}).catch(()=>pp.setContent('Could not load geology'));return}
  if(mob()&&!sheet.classList.contains('min')&&!on.mines){sheet.classList.add('min');return}
  if(on.mines&&map.getZoom()>=8){if(mob())sheet.classList.add('min');const sz=map.getSize(),b=map.getBounds(),p=map.latLngToContainerPoint(e.latlng);
   const u='https://mrdata.usgs.gov/services/mrds?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=mrds&query_layers=mrds&styles=&srs=EPSG:4326&info_format=text/html&feature_count=5&bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].join(',')+'&width='+sz.x+'&height='+sz.y+'&x='+Math.round(p.x)+'&y='+Math.round(p.y);
